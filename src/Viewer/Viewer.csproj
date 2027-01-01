@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Viewer</AssemblyName>
     <RootNamespace>Viewer</RootNamespace>
-    <Version>0.1.4</Version>
-    <InformationalVersion>0.1.4</InformationalVersion>
+    <Version>0.1.5</Version>
+    <InformationalVersion>0.1.5</InformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -16,4 +16,16 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FFmpegDotNet" Version="9.9.6" />
+    <PackageReference Include="FFmpegDotNet.bin.lgpl.win64" Version="9.1.0.10" />
+    <PackageReference Include="FFmpegDotNet.Skia" Version="9.3.0" />
+    <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
+    <PackageReference Include="SkiaSharp.Views.WPF" Version="4.151.1" />
+    <None Include="../../FFMPEG-NOTICE.txt"
+          Link="FFMPEG-NOTICE.txt"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

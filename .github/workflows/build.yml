@@ -30,3 +30,7 @@ jobs:
         run: |
           if (!(Test-Path artifacts/portable/Viewer.exe)) { throw "Viewer.exe was not published." }
           if (!(Test-Path artifacts/updater/Viewer.Updater.exe)) { throw "Viewer.Updater.exe was not published." }
+          if (!(Test-Path artifacts/portable/FFMPEG-NOTICE.txt)) { throw "FFmpeg notice was not published." }
+          $ffmpegDirectory = "artifacts/portable/ffmpeg/win-x64"
+          if (!(Test-Path $ffmpegDirectory)) { throw "FFmpeg native library directory was not published." }
+          if (!(Get-ChildItem $ffmpegDirectory -Filter "*.dll" -File | Select-Object -First 1)) { throw "FFmpeg native DLLs were not copied." }

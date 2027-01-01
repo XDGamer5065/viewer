@@ -1,0 +1,45 @@
+Viewer FFmpeg notice
+=====================
+
+Viewer uses FFmpeg through FFmpegDotNet and the FFmpegDotNet.Skia integration.
+It bundles the Windows x64 LGPL shared-library build supplied by:
+
+  NuGet package: FFmpegDotNet.bin.lgpl.win64
+  Package version: 9.1.0.10
+  FFmpeg build: n9.1-10-g918444b930-20261204
+  Build project: https://github.com/BtbN/FFmpeg-Builds
+
+The bundled native FFmpeg libraries are shared (DLL) libraries. They are from
+the LGPL build, not the separate GPL build. The native package's license file
+is distributed with the FFmpeg files when provided by the package.
+
+License information
+-------------------
+
+The FFmpeg binary package identifies its build as GNU Lesser General Public
+License, version 3 (LGPL-3.0). The license text is available at:
+
+  https://www.gnu.org/licenses/lgpl-3.0.txt
+
+FFmpeg's upstream licensing information and the distinction between LGPL and
+optional GPL components are documented at:
+
+  https://ffmpeg.org/legal.html
+
+Source and build information
+----------------------------
+
+FFmpeg source releases and project information:
+
+  https://ffmpeg.org/download.html
+
+The corresponding BtbN Windows x64 shared-build project and release information:
+
+  https://github.com/BtbN/FFmpeg-Builds/releases
+
+FFmpegDotNet wrapper source:
+
+  https://github.com/Pascal-Krenckel/FFmpeg
+
+This notice identifies the third-party media libraries used by Viewer. The
+FFmpeg and wrapper projects retain their respective copyrights and licenses.

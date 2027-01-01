@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:controls="clr-namespace:System.Windows.Controls;assembly=PresentationFramework"
+        xmlns:skia="clr-namespace:SkiaSharp.Views.WPF;assembly=SkiaSharp.Views.WPF"
         Title="Viewer"
         Width="1180"
         Height="780"
@@ -20,7 +21,8 @@
         PreviewDragOver="Window_PreviewDragOver"
         PreviewDrop="Window_PreviewDrop"
         Loaded="Window_Loaded"
-        StateChanged="Window_StateChanged">
+        StateChanged="Window_StateChanged"
+        Closed="Window_Closed">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0"
                             ResizeBorderThickness="6"
@@ -370,8 +372,147 @@
                     <TextBlock Text="Portable Windows x64 application"
                                FontSize="13"
                                Foreground="{DynamicResource MutedTextBrush}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,8" />
+                    <TextBlock Text="Uses LGPL FFmpeg libraries. See FFMPEG-NOTICE.txt for licence and source information."
+                               FontSize="12"
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
                                HorizontalAlignment="Center" />
                 </StackPanel>
+
+                <Grid x:Name="MediaPlayerPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="#080C13" ClipToBounds="True">
+                        <Grid>
+                            <skia:SKElement x:Name="VideoSurface"
+                                            Visibility="Collapsed"
+                                            PaintSurface="VideoSurface_PaintSurface" />
+                            <Canvas x:Name="AudioVisualizerCanvas"
+                                    Visibility="Collapsed"
+                                    ClipToBounds="True">
+                                <Canvas.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#101827" Offset="0" />
+                                        <GradientStop Color="#080C13" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Canvas.Background>
+                            </Canvas>
+                            <TextBlock x:Name="MediaTitleText"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Top"
+                                       Margin="20,16"
+                                       Foreground="#E8EDF5"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="600" />
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource ToolbarBrush}"
+                            BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="14,7,14,10">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="24" />
+                                <RowDefinition Height="38" />
+                            </Grid.RowDefinitions>
+
+                            <Slider x:Name="MediaTimelineSlider"
+                                    Grid.Row="0"
+                                    Minimum="0"
+                                    Maximum="1"
+                                    Height="22"
+                                    IsEnabled="False"
+                                    PreviewMouseDown="MediaTimelineSlider_PreviewMouseDown"
+                                    PreviewMouseUp="MediaTimelineSlider_PreviewMouseUp"
+                                    ValueChanged="MediaTimelineSlider_ValueChanged" />
+
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Button x:Name="MediaPlayPauseButton"
+                                        Grid.Column="0"
+                                        Width="38"
+                                        Height="34"
+                                        Padding="0"
+                                        IsEnabled="False"
+                                        ToolTip="Play or pause"
+                                        Click="MediaPlayPauseButton_Click">
+                                    <Path x:Name="MediaPlayPauseGlyph"
+                                          Data="M 4,2 L 14,8 L 4,14 Z"
+                                          Width="15"
+                                          Height="15"
+                                          Stretch="Uniform"
+                                          Fill="{DynamicResource TextBrush}" />
+                                </Button>
+
+                                <Button x:Name="MediaStopButton"
+                                        Grid.Column="1"
+                                        Width="34"
+                                        Height="34"
+                                        Padding="0"
+                                        IsEnabled="False"
+                                        ToolTip="Stop"
+                                        Click="MediaStopButton_Click">
+                                    <Path Data="M 3,3 H 13 V 13 H 3 Z"
+                                          Width="13"
+                                          Height="13"
+                                          Fill="{DynamicResource TextBrush}" />
+                                </Button>
+
+                                <TextBlock x:Name="MediaTimeText"
+                                           Grid.Column="2"
+                                           Margin="8,0,0,0"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MutedTextBrush}"
+                                           FontFamily="Consolas"
+                                           FontSize="12"
+                                           Text="00:00 / 00:00" />
+
+                                <TextBlock Grid.Column="4"
+                                           Text=" "
+                                           Width="8" />
+
+                                <Path Grid.Column="4"
+                                      Data="M 2,6 H 5 L 9,3 V 13 L 5,10 H 2 Z M 11,6 Q 14,8 11,10"
+                                      Width="17"
+                                      Height="17"
+                                      Stretch="Uniform"
+                                      Stroke="{DynamicResource TextBrush}"
+                                      StrokeThickness="1.3"
+                                      Fill="Transparent"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,3,0" />
+
+                                <Slider x:Name="MediaVolumeSlider"
+                                        Grid.Column="5"
+                                        Width="110"
+                                        Height="22"
+                                        Minimum="0"
+                                        Maximum="1"
+                                        Value="1"
+                                        VerticalAlignment="Center"
+                                        ValueChanged="MediaVolumeSlider_ValueChanged" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
             </Grid>
         </Border>
 

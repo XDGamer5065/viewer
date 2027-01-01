@@ -192,6 +192,7 @@ public partial class MainWindow : Window
         if (index < 0) return;
         tab.NavigationCancellation?.Cancel();
         tab.NavigationCancellation?.Dispose();
+        DisposeMediaSession(tab);
         _tabs.RemoveAt(index);
         if (_tabs.Count == 0) { AddTab(); return; }
         if (ReferenceEquals(_activeTab, tab))
@@ -259,9 +260,14 @@ public partial class MainWindow : Window
 
         AddressBox.Text = _activeTab.Address;
         var isAboutPage = IsAboutAddress(_activeTab.Address);
-        PageContentPanel.Visibility = isAboutPage ? Visibility.Collapsed : Visibility.Visible;
+        var isMediaPage = _activeTab.MediaSession is not null;
+        PageContentPanel.Visibility = isAboutPage || isMediaPage ? Visibility.Collapsed : Visibility.Visible;
         AboutPanel.Visibility = isAboutPage ? Visibility.Visible : Visibility.Collapsed;
+        MediaPlayerPanel.Visibility = isMediaPage ? Visibility.Visible : Visibility.Collapsed;
         AboutVersionText.Text = $"Version {UpdateService.CurrentVersion.ToString(3)}";
+
+        if (isMediaPage)
+            UpdateMediaPlayerUi(_activeTab);
 
         PageMessageText.Text = _activeTab.Message;
         FetchStatusText.Visibility = string.IsNullOrWhiteSpace(_activeTab.Status) ? Visibility.Collapsed : Visibility.Visible;
@@ -429,6 +435,7 @@ public partial class MainWindow : Window
 
     private async Task LoadAddressContentAsync(ViewerTab tab, Uri address)
     {
+        DisposeMediaSession(tab);
         tab.NavigationCancellation?.Cancel();
         tab.NavigationCancellation?.Dispose();
         var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(28));
@@ -441,6 +448,12 @@ public partial class MainWindow : Window
         }
         if (address.IsFile)
         {
+            if (MediaPlaybackSession.IsSupportedMediaFile(address.LocalPath))
+            {
+                OpenMediaFile(tab, address.LocalPath);
+                return;
+            }
+
             SetTabView(tab, null, "No library yet");
             return;
         }

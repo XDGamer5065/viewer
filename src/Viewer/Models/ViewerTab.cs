@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading;
+using Viewer.Services;
 
 namespace Viewer.Models;
 
@@ -12,4 +13,5 @@ public sealed class ViewerTab
     public string? Status { get; set; }
     public bool StatusIsError { get; set; }
     public CancellationTokenSource? NavigationCancellation { get; set; }
+    public MediaPlaybackSession? MediaSession { get; set; }
 }
