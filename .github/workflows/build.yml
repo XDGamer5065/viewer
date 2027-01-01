@@ -1,0 +1,32 @@
+name: Build and validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore Viewer.sln
+      - name: Build
+        run: dotnet build Viewer.sln -c Release --no-restore
+      - name: Publish portable app
+        run: dotnet publish src/Viewer/Viewer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
+      - name: Publish portable updater
+        run: dotnet publish src/Viewer.Updater/Viewer.Updater.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/updater
+      - name: Verify portable outputs
+        shell: pwsh
+        run: |
+          if (!(Test-Path artifacts/portable/Viewer.exe)) { throw "Viewer.exe was not published." }
+          if (!(Test-Path artifacts/updater/Viewer.Updater.exe)) { throw "Viewer.Updater.exe was not published." }

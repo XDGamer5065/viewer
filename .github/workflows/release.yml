@@ -1,0 +1,57 @@
+name: Build portable Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Viewer.sln
+
+      - name: Build
+        run: dotnet build Viewer.sln -c Release --no-restore
+
+      - name: Publish portable Viewer
+        run: dotnet publish src/Viewer/Viewer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
+
+      - name: Publish portable updater
+        run: dotnet publish src/Viewer.Updater/Viewer.Updater.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/updater
+
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          Copy-Item artifacts/updater/Viewer.Updater.exe artifacts/portable/Viewer.Updater.exe
+          Compress-Archive -Path artifacts/portable/* -DestinationPath Viewer-win-x64-portable.zip
+          $hash = (Get-FileHash Viewer-win-x64-portable.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Viewer-win-x64-portable.zip" | Set-Content Viewer-win-x64-portable.zip.sha256 -NoNewline
+
+      - name: Upload portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Viewer-win-x64-portable
+          path: |
+            Viewer-win-x64-portable.zip
+            Viewer-win-x64-portable.zip.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" Viewer-win-x64-portable.zip Viewer-win-x64-portable.zip.sha256 --title "Viewer ${{ github.ref_name }}" --generate-notes
