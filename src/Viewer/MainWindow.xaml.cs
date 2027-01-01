@@ -478,7 +478,7 @@ public partial class MainWindow : Window
         {
             var button = new Button
             {
-                Content = bookmark.Title, Tag = bookmark.Url, Padding = new Thickness(10, 4, 10, 4),
+                Content = bookmark.Title, Tag = bookmark, Padding = new Thickness(10, 4, 10, 4),
                 Margin = new Thickness(2), ToolTip = bookmark.Url, MaxWidth = 220
             };
             button.Click += async (_, _) => await NavigateAsync(bookmark.Url);
@@ -622,6 +622,9 @@ public partial class MainWindow : Window
 
     private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (BookmarkContextPopup.IsOpen && !BookmarkContextPopup.IsMouseOver)
+            BookmarkContextPopup.IsOpen = false;
+
         if (!MoreMenuPopup.IsOpen || MoreButton.IsMouseOver)
             return;
 

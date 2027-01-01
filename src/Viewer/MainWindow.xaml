@@ -437,7 +437,7 @@
         <Popup x:Name="BookmarkContextPopup"
                PlacementTarget="{Binding ElementName=BookmarkBarBorder}"
                Placement="MousePoint"
-               StaysOpen="False"
+               StaysOpen="True"
                AllowsTransparency="True"
                PopupAnimation="Fade">
             <Border Width="150"
