@@ -129,10 +129,10 @@ public sealed class MediaPlaybackSession : IDisposable
             .WithLatency(100)
             .Build();
 
-        _audioClock = new NAudioMediaClock(_audioOutput, engine);
+        var outputFormat = WaveFormat.CreateIeeeFloatWaveFormat(AudioSampleRate, 2);
+        _audioClock = new NAudioMediaClock(_audioOutput, engine, outputFormat);
         engine.Clock = _audioClock;
 
-        var outputFormat = WaveFormat.CreateIeeeFloatWaveFormat(AudioSampleRate, 2);
         var provider = new MediaPlayerWaveProvider(engine, this, outputFormat);
         _audioOutput.Init(provider);
     }
@@ -354,17 +354,19 @@ internal sealed class NAudioMediaClock : IMediaClock, IDisposable
 {
     private readonly WasapiPlayer _audioPlayer;
     private readonly PlaybackEngine _mediaPlayer;
+    private readonly WaveFormat _waveFormat;
     private TimeSpan _positionOffset;
 
-    public NAudioMediaClock(WasapiPlayer audioPlayer, PlaybackEngine mediaPlayer)
+    public NAudioMediaClock(WasapiPlayer audioPlayer, PlaybackEngine mediaPlayer, WaveFormat waveFormat)
     {
         _audioPlayer = audioPlayer;
         _mediaPlayer = mediaPlayer;
+        _waveFormat = waveFormat;
         _audioPlayer.PlaybackStopped += AudioPlayer_PlaybackStopped;
     }
 
     public TimeSpan Position => TimeSpan.FromSeconds(
-        _audioPlayer.GetPosition() / (double)_audioPlayer.WaveFormat.AverageBytesPerSecond) + _positionOffset;
+        _audioPlayer.GetPosition() / (double)_waveFormat.AverageBytesPerSecond) + _positionOffset;
     public double Rate => 1.0;
     public bool IsRunning => _audioPlayer.PlaybackState == NAudio.Wave.PlaybackState.Playing;
     public event EventHandler? ClockChanged;
