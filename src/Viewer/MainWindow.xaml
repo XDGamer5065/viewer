@@ -16,6 +16,7 @@
         UseLayoutRounding="True"
         AllowDrop="True"
         PreviewKeyDown="Window_PreviewKeyDown"
+        PreviewMouseDown="Window_PreviewMouseDown"
         PreviewDragOver="Window_PreviewDragOver"
         PreviewDrop="Window_PreviewDrop"
         Loaded="Window_Loaded"
@@ -106,9 +107,35 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="11,8" />
+            <Setter Property="Padding" Value="12,7" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TextBox}">
+                        <Border x:Name="AddressBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="19"
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="AddressBorder"
+                                        Property="BorderBrush"
+                                        Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="AddressBorder" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -349,9 +376,9 @@
         <Popup x:Name="MoreMenuPopup"
                PlacementTarget="{Binding ElementName=MoreButton}"
                Placement="Bottom"
-               HorizontalOffset="-190"
+               HorizontalOffset="-224"
                VerticalOffset="4"
-               StaysOpen="False"
+               StaysOpen="True"
                AllowsTransparency="True"
                PopupAnimation="Fade">
             <Border Width="224"
@@ -404,6 +431,33 @@
                                    Foreground="{DynamicResource TextBrush}" />
                     </Button>
                 </StackPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="BookmarkContextPopup"
+               PlacementTarget="{Binding ElementName=BookmarkBarBorder}"
+               Placement="MousePoint"
+               StaysOpen="False"
+               AllowsTransparency="True"
+               PopupAnimation="Fade">
+            <Border Width="150"
+                    Padding="5"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="9">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="14"
+                                      ShadowDepth="2"
+                                      Opacity="0.18" />
+                </Border.Effect>
+                <Button x:Name="DeleteBookmarkMenuButton"
+                        Style="{StaticResource MenuActionButtonStyle}"
+                        Click="DeleteBookmarkMenuButton_Click">
+                    <TextBlock Text="Delete"
+                               FontSize="13"
+                               Foreground="{DynamicResource TextBrush}" />
+                </Button>
             </Border>
         </Popup>
     </Grid>

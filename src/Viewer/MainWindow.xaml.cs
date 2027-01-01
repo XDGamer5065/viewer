@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private bool _startupUpdateCheckStarted;
     private bool _updateInProgress;
     private bool _isDarkMode;
+    private Bookmark? _contextBookmark;
 
     public MainWindow()
     {
@@ -284,7 +285,39 @@ public partial class MainWindow : Window
     }
 
     private bool IsBookmarked(string url) => _bookmarks.Any(b =>
-        string.Equals(b.Url, url, StringComparison.OrdinalIgnoreCase));
+        AreSameBookmarkAddress(b.Url, url));
+
+    private static bool AreSameBookmarkAddress(string first, string second)
+    {
+        if (!Uri.TryCreate(first, UriKind.Absolute, out var left) ||
+            !Uri.TryCreate(second, UriKind.Absolute, out var right))
+            return string.Equals(first.Trim(), second.Trim(), StringComparison.Ordinal);
+
+        if (left.IsFile && right.IsFile)
+        {
+            try
+            {
+                return string.Equals(
+                    Path.GetFullPath(left.LocalPath),
+                    Path.GetFullPath(right.LocalPath),
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return false;
+            }
+        }
+
+        if (!string.Equals(left.Scheme, right.Scheme, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(left.Host, right.Host, StringComparison.OrdinalIgnoreCase) ||
+            left.Port != right.Port ||
+            !string.Equals(left.UserInfo, right.UserInfo, StringComparison.Ordinal))
+            return false;
+
+        var leftPath = left.GetComponents(UriComponents.PathAndQuery | UriComponents.Fragment, UriFormat.SafeUnescaped);
+        var rightPath = right.GetComponents(UriComponents.PathAndQuery | UriComponents.Fragment, UriFormat.SafeUnescaped);
+        return string.Equals(leftPath, rightPath, StringComparison.Ordinal);
+    }
 
     private void SetTabView(ViewerTab tab, string? status, string message, bool isError = false)
     {
@@ -449,12 +482,45 @@ public partial class MainWindow : Window
                 Margin = new Thickness(2), ToolTip = bookmark.Url, MaxWidth = 220
             };
             button.Click += async (_, _) => await NavigateAsync(bookmark.Url);
+            button.PreviewMouseRightButtonUp += BookmarkButton_PreviewMouseRightButtonUp;
             BookmarkStrip.Children.Add(button);
         }
 
         BookmarkBarBorder.Visibility = _bookmarks.Count > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+    }
+
+    private void BookmarkButton_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Button { Tag: Bookmark bookmark })
+            return;
+
+        _contextBookmark = bookmark;
+        BookmarkContextPopup.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private void DeleteBookmarkMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        BookmarkContextPopup.IsOpen = false;
+        if (_contextBookmark is null)
+            return;
+
+        _bookmarks.Remove(_contextBookmark);
+        _contextBookmark = null;
+
+        try
+        {
+            _bookmarkStore.Save(_bookmarks);
+            RenderBookmarks();
+            UpdateNavigationControls();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"The bookmark could not be deleted.\\n\\n{ex.Message}", "Viewer",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private static System.Windows.Shapes.Path CreateVectorIcon(
@@ -497,7 +563,7 @@ public partial class MainWindow : Window
     private void ToggleBookmark()
     {
         if (_activeTab is null) return;
-        var existing = _bookmarks.FirstOrDefault(b => string.Equals(b.Url, _activeTab.Address, StringComparison.OrdinalIgnoreCase));
+        var existing = _bookmarks.FirstOrDefault(b => AreSameBookmarkAddress(b.Url, _activeTab.Address));
         if (existing is not null) _bookmarks.Remove(existing);
         else _bookmarks.Add(new Bookmark { Url = _activeTab.Address, Title = CreateBookmarkTitle(_activeTab.Address) });
 
@@ -551,6 +617,15 @@ public partial class MainWindow : Window
     {
         UpdateMenuState();
         MoreMenuPopup.IsOpen = !MoreMenuPopup.IsOpen;
+        e.Handled = true;
+    }
+
+    private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!MoreMenuPopup.IsOpen || MoreButton.IsMouseOver)
+            return;
+
+        MoreMenuPopup.IsOpen = false;
     }
 
     private void UpdateMenuState()
