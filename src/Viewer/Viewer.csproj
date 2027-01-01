@@ -9,6 +9,7 @@
     <RootNamespace>Viewer</RootNamespace>
     <Version>0.1.5</Version>
     <InformationalVersion>0.1.5</InformationalVersion>
+    <FFmpegBinaryPackageVersion>9.1.0.10</FFmpegBinaryPackageVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -19,7 +20,7 @@
 
   <ItemGroup>
     <PackageReference Include="FFmpegDotNet" Version="9.9.6" />
-    <PackageReference Include="FFmpegDotNet.bin.lgpl.win64" Version="9.1.0.10" />
+    <PackageReference Include="FFmpegDotNet.bin.lgpl.win64" Version="$(FFmpegBinaryPackageVersion)" />
     <PackageReference Include="FFmpegDotNet.Skia" Version="9.3.0" />
     <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
     <PackageReference Include="SkiaSharp.Views.WPF" Version="4.151.1" />
@@ -28,4 +29,16 @@
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Target Name="CopyFFmpegNativeLibrariesToPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <_FFmpegNativeFiles Include="$(NuGetPackageRoot)ffmpegdotnet.bin.lgpl.win64\$(FFmpegBinaryPackageVersion)\ffmpeg\win-x64\*" />
+    </ItemGroup>
+    <Error Condition="'@(_FFmpegNativeFiles)' == ''"
+           Text="The FFmpeg native DLLs were not found in the restored NuGet package." />
+    <MakeDir Directories="$(PublishDir)ffmpeg\win-x64" />
+    <Copy SourceFiles="@(_FFmpegNativeFiles)"
+          DestinationFolder="$(PublishDir)ffmpeg\win-x64"
+          SkipUnchangedFiles="true" />
+  </Target>
 </Project>
