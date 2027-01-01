@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 using Viewer.Models;
 
@@ -22,7 +23,15 @@ public sealed class BookmarkStore
             var json = File.ReadAllText(_filePath);
             return JsonSerializer.Deserialize<List<Bookmark>>(json) ?? [];
         }
-        catch
+        catch (IOException)
+        {
+            return [];
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return [];
+        }
+        catch (JsonException)
         {
             return [];
         }

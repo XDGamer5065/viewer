@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Threading;
+
 namespace Viewer.Models;
 
 public sealed class ViewerTab

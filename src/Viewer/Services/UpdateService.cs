@@ -1,4 +1,6 @@
+using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -66,8 +68,8 @@ public sealed class UpdateService
 
         try
         {
-            await DownloadLimitedAsync(update.ArchiveUrl, archivePath, MaximumArchiveBytes);
-            await DownloadLimitedAsync(update.ChecksumUrl, checksumPath, 4096);
+            await DownloadLimitedAsync(update.ArchiveUrl, archivePath, MaximumArchiveBytes, CancellationToken.None);
+            await DownloadLimitedAsync(update.ChecksumUrl, checksumPath, 4096, CancellationToken.None);
 
             var checksumText = await File.ReadAllTextAsync(checksumPath);
             var expectedHash = checksumText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
@@ -80,6 +82,23 @@ public sealed class UpdateService
                 if (!CryptographicOperations.FixedTimeEquals(
                     Convert.FromHexString(expectedHash), Convert.FromHexString(actualHash)))
                     throw new InvalidDataException("The downloaded update failed its SHA-256 integrity check.");
+            }
+
+            using (var archive = ZipFile.OpenRead(archivePath))
+            {
+                long expandedBytes = 0;
+                foreach (var entry in archive.Entries)
+                {
+                    expandedBytes = checked(expandedBytes + entry.Length);
+                    if (expandedBytes > 1024L * 1024 * 1024)
+                        throw new InvalidDataException("The expanded update exceeds the allowed size.");
+
+                    var destination = Path.GetFullPath(Path.Combine(extractionPath, entry.FullName));
+                    var extractionRoot = Path.GetFullPath(extractionPath) + Path.DirectorySeparatorChar;
+                    if (!destination.StartsWith(extractionRoot, StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(destination, Path.GetFullPath(extractionPath), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("The update archive contains an invalid file path.");
+                }
             }
 
             ZipFile.ExtractToDirectory(archivePath, extractionPath, overwriteFiles: false);
@@ -117,24 +136,24 @@ public sealed class UpdateService
         }
     }
 
-    private static async Task DownloadLimitedAsync(string url, string destination, long maximumBytes)
+    private static async Task DownloadLimitedAsync(string url, string destination, long maximumBytes, CancellationToken cancellationToken)
     {
-        using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is long length && length > maximumBytes)
             throw new InvalidDataException("The update download is larger than the allowed size.");
 
-        await using var input = await response.Content.ReadAsStreamAsync();
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
         var buffer = new byte[81920];
         long total = 0;
         while (true)
         {
-            var read = await input.ReadAsync(buffer);
+            var read = await input.ReadAsync(buffer.AsMemory(), cancellationToken);
             if (read == 0) break;
             total += read;
             if (total > maximumBytes) throw new InvalidDataException("The update download exceeded the allowed size.");
-            await output.WriteAsync(buffer.AsMemory(0, read));
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
         }
     }
 

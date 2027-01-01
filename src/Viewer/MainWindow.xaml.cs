@@ -1,6 +1,11 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -368,7 +373,7 @@ public partial class MainWindow : Window
         menu.Items.Add(update);
         var about = new MenuItem { Header = "About Viewer" };
         about.Click += (_, _) => MessageBox.Show(this,
-            "Viewer 0.1.0\nA native Windows file and web-resource viewer.\n\nNo browser engine is embedded.",
+            $"Viewer {UpdateService.CurrentVersion.ToString(3)}\nA native Windows file and web-resource viewer.\n\nNo browser engine is embedded.",
             "About Viewer", MessageBoxButton.OK, MessageBoxImage.Information);
         menu.Items.Add(about);
         MoreButton.ContextMenu = menu;
