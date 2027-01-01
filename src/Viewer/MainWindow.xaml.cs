@@ -396,7 +396,7 @@ public partial class MainWindow : Window
                 return;
             }
             var answer = MessageBox.Show(this,
-                $"Viewer {update.Version} is available.\n\nCurrent version: 0.1.0\n\nDownload and install the update now?",
+                $"Viewer {update.Version} is available.\n\nCurrent version: {UpdateService.CurrentVersion.ToString(3)}\n\nDownload and install the update now?",
                 "Viewer update available", MessageBoxButton.YesNo, MessageBoxImage.Information);
             if (answer != MessageBoxResult.Yes) return;
 
