@@ -42,9 +42,9 @@ internal sealed class MediaPlayerWaveProvider : IWaveProvider
                 float volume = (float)_session.Volume;
                 if (volume < 1.0f)
                 {
-                    Span<float> samples = MemoryMarshal.Cast<byte, float>(buffer[..bytesRead]);
-                    for (int i = 0; i < samples.Length; i++)
-                        samples[i] *= volume;
+                    Span<float> floatSamples = MemoryMarshal.Cast<byte, float>(buffer[..bytesRead]);
+                    for (int i = 0; i < floatSamples.Length; i++)
+                        floatSamples[i] *= volume;
                 }
             }
 
