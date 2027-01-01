@@ -1,6 +1,5 @@
 using System;
 using FFmpeg.MediaPlayer;
-using FFmpeg.Unsafe;
 using NAudio.Wave;
 
 namespace Viewer.Services;
@@ -27,7 +26,8 @@ internal sealed class MediaPlayerWaveProvider : IWaveProvider
         _engine.WaitForAudio().GetAwaiter().GetResult();
 
         int samples = _engine.ReadAudio(buffer, out _);
-        int bytesRead = samples * _engine.Channels * _engine.SampleFormat.GetBytesPerSample();
+        int bytesPerSample = WaveFormat.BitsPerSample / 8;
+        int bytesRead = samples * WaveFormat.Channels * bytesPerSample;
         bytesRead = Math.Clamp(bytesRead, 0, buffer.Length);
 
         if (bytesRead > 0)

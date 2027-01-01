@@ -7,7 +7,6 @@ using FFmpeg;
 using FFmpeg.Audio;
 using FFmpeg.MediaPlayer;
 using FFmpeg.Skia;
-using FFmpeg.Unsafe;
 using NAudio.Wave;
 using SkiaSharp;
 
@@ -364,7 +363,8 @@ internal sealed class NAudioMediaClock : IMediaClock, IDisposable
         _audioPlayer.PlaybackStopped += AudioPlayer_PlaybackStopped;
     }
 
-    public TimeSpan Position => _audioPlayer.GetPositionTimeSpan() + _positionOffset;
+    public TimeSpan Position => TimeSpan.FromSeconds(
+        _audioPlayer.GetPosition() / (double)_audioPlayer.WaveFormat.AverageBytesPerSecond) + _positionOffset;
     public double Rate => 1.0;
     public bool IsRunning => _audioPlayer.PlaybackState == NAudio.Wave.PlaybackState.Playing;
     public event EventHandler? ClockChanged;
