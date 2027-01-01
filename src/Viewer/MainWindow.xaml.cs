@@ -46,6 +46,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _isDarkMode = LoadDarkModePreference();
         ApplyTheme();
+        InitializeMediaUi();
 
         _bookmarks = _bookmarkStore.Load();
         RenderBookmarks();
