@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using Viewer.Models;
 using Viewer.Services;
 
@@ -24,6 +25,11 @@ public partial class MainWindow : Window
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     }) { Timeout = TimeSpan.FromSeconds(25) };
 
+    private static readonly string ThemePreferencePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Viewer",
+        "theme.txt");
+
     private readonly List<ViewerTab> _tabs = [];
     private readonly BookmarkStore _bookmarkStore = new();
     private readonly UpdateService _updateService = new();
@@ -31,13 +37,127 @@ public partial class MainWindow : Window
     private ViewerTab? _activeTab;
     private bool _startupUpdateCheckStarted;
     private bool _updateInProgress;
+    private bool _isDarkMode;
 
     public MainWindow()
     {
         InitializeComponent();
+        _isDarkMode = LoadDarkModePreference();
+        ApplyTheme();
+
         _bookmarks = _bookmarkStore.Load();
         RenderBookmarks();
         AddTab();
+        UpdateWindowStateButton();
+    }
+
+    private static bool LoadDarkModePreference()
+    {
+        try
+        {
+            return File.Exists(ThemePreferencePath) &&
+                   string.Equals(File.ReadAllText(ThemePreferencePath).Trim(), "dark", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    private void SaveThemePreference()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(ThemePreferencePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+                Directory.CreateDirectory(directory);
+            File.WriteAllText(ThemePreferencePath, _isDarkMode ? "dark" : "light");
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private static SolidColorBrush CreateBrush(string hex)
+    {
+        var value = hex.TrimStart('#');
+        if (value.Length != 6)
+            throw new ArgumentException("Theme colors must use #RRGGBB format.", nameof(hex));
+
+        var brush = new SolidColorBrush(Color.FromRgb(
+            Convert.ToByte(value.Substring(0, 2), 16),
+            Convert.ToByte(value.Substring(2, 2), 16),
+            Convert.ToByte(value.Substring(4, 2), 16)));
+        brush.Freeze();
+        return brush;
+    }
+
+    private void ApplyTheme()
+    {
+        var colors = _isDarkMode
+            ? new Dictionary<string, string>
+            {
+                ["WindowBackgroundBrush"] = "#17191E",
+                ["TopBarBrush"] = "#20232A",
+                ["ToolbarBrush"] = "#1C1F25",
+                ["BookmarkBarBrush"] = "#1B1E24",
+                ["SurfaceBrush"] = "#22262E",
+                ["SurfaceBorderBrush"] = "#343B47",
+                ["TextBrush"] = "#E8ECF3",
+                ["MutedTextBrush"] = "#AAB4C2",
+                ["ButtonBackgroundBrush"] = "#2A303A",
+                ["ButtonForegroundBrush"] = "#E8ECF3",
+                ["ButtonBorderBrush"] = "#3B4553",
+                ["ButtonHoverBrush"] = "#343D49",
+                ["ButtonPressedBrush"] = "#414C5A",
+                ["TextBoxBackgroundBrush"] = "#252A33",
+                ["TextBoxBorderBrush"] = "#3A4350",
+                ["PopupBackgroundBrush"] = "#252A33",
+                ["ActiveTabBrush"] = "#2B3039",
+                ["InactiveTabBrush"] = "#22262E",
+                ["ActiveTabBorderBrush"] = "#424B59",
+                ["InactiveTabBorderBrush"] = "#22262E",
+                ["StatusSuccessBrush"] = "#65D69A",
+                ["StatusErrorBrush"] = "#FF7777"
+            }
+            : new Dictionary<string, string>
+            {
+                ["WindowBackgroundBrush"] = "#F3F5F8",
+                ["TopBarBrush"] = "#E9EDF3",
+                ["ToolbarBrush"] = "#F3F5F8",
+                ["BookmarkBarBrush"] = "#FFFFFF",
+                ["SurfaceBrush"] = "#FFFFFF",
+                ["SurfaceBorderBrush"] = "#E1E5EC",
+                ["TextBrush"] = "#252A33",
+                ["MutedTextBrush"] = "#59677B",
+                ["ButtonBackgroundBrush"] = "#FFFFFF",
+                ["ButtonForegroundBrush"] = "#20242B",
+                ["ButtonBorderBrush"] = "#D8DEE8",
+                ["ButtonHoverBrush"] = "#EAF0F8",
+                ["ButtonPressedBrush"] = "#DCE6F3",
+                ["TextBoxBackgroundBrush"] = "#FFFFFF",
+                ["TextBoxBorderBrush"] = "#D8DEE8",
+                ["PopupBackgroundBrush"] = "#FFFFFF",
+                ["ActiveTabBrush"] = "#FFFFFF",
+                ["InactiveTabBrush"] = "#E1E7F0",
+                ["ActiveTabBorderBrush"] = "#CDD6E2",
+                ["InactiveTabBorderBrush"] = "#E1E7F0",
+                ["StatusSuccessBrush"] = "#22824E",
+                ["StatusErrorBrush"] = "#BE3030"
+            };
+
+        foreach (var item in colors)
+            Resources[item.Key] = CreateBrush(item.Value);
+
+        RenderTabStrip();
+        RenderBookmarks();
+        RenderActiveTab();
+    }
+
+    private Brush ThemeBrush(string key) => (Brush)Resources[key];
+
+    private void ToggleDarkMode(bool enabled)
+    {
+        _isDarkMode = enabled;
+        ApplyTheme();
+        SaveThemePreference();
     }
 
     private void AddTab()
@@ -83,7 +203,8 @@ public partial class MainWindow : Window
             {
                 Content = "×", FontSize = 15, Padding = new Thickness(7, 2, 7, 2),
                 Margin = new Thickness(1), BorderThickness = new Thickness(0),
-                Background = Brushes.Transparent, ToolTip = "Close tab"
+                Background = Brushes.Transparent, BorderBrush = Brushes.Transparent,
+                Foreground = ThemeBrush("TextBrush"), ToolTip = "Close tab"
             };
             close.Click += (_, _) => CloseTab(tab);
             DockPanel.SetDock(close, Dock.Right);
@@ -93,17 +214,19 @@ public partial class MainWindow : Window
             {
                 Content = GetTabTitle(tab), Padding = new Thickness(10, 6, 10, 6),
                 Margin = new Thickness(0), BorderThickness = new Thickness(0),
-                Background = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = Brushes.Transparent, BorderBrush = Brushes.Transparent,
+                Foreground = ThemeBrush("TextBrush"), HorizontalContentAlignment = HorizontalAlignment.Left,
                 MinWidth = 104, MaxWidth = 220, ToolTip = tab.Address
             };
             select.Click += (_, _) => ActivateTab(tab);
             panel.Children.Add(select);
 
+            var active = ReferenceEquals(tab, _activeTab);
             TabStrip.Children.Add(new Border
             {
                 Child = panel,
-                Background = ReferenceEquals(tab, _activeTab) ? Brushes.White : new SolidColorBrush(Color.FromRgb(225, 231, 240)),
-                BorderBrush = ReferenceEquals(tab, _activeTab) ? new SolidColorBrush(Color.FromRgb(205, 214, 226)) : Brushes.Transparent,
+                Background = ThemeBrush(active ? "ActiveTabBrush" : "InactiveTabBrush"),
+                BorderBrush = ThemeBrush(active ? "ActiveTabBorderBrush" : "InactiveTabBorderBrush"),
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
                 Margin = new Thickness(2, 0, 2, 0)
             });
@@ -113,23 +236,31 @@ public partial class MainWindow : Window
     private static string GetTabTitle(ViewerTab tab)
     {
         if (!Uri.TryCreate(tab.Address, UriKind.Absolute, out var uri)) return "Viewer";
-        if (uri.Scheme == "viewer") return "New tab";
-        if (uri.IsFile) return Path.GetFileName(uri.LocalPath) is { Length: > 0 } name ? name : "File";
+        if (uri.Scheme == "viewer")
+            return uri.Host.Equals("about", StringComparison.OrdinalIgnoreCase) ? "About Viewer" : "New tab";
+        if (uri.IsFile)
+            return Path.GetFileName(uri.LocalPath) is { Length: > 0 } name ? name : "File";
         return uri.Host.Length > 0 ? uri.Host : "Viewer";
     }
 
     private void RenderActiveTab()
     {
         if (_activeTab is null) return;
+
         AddressBox.Text = _activeTab.Address;
+        var isAboutPage = string.Equals(_activeTab.Address, "viewer://about", StringComparison.OrdinalIgnoreCase);
+        PageContentPanel.Visibility = isAboutPage ? Visibility.Collapsed : Visibility.Visible;
+        AboutPanel.Visibility = isAboutPage ? Visibility.Visible : Visibility.Collapsed;
+        AboutVersionText.Text = $"Version {UpdateService.CurrentVersion.ToString(3)}";
+
         PageMessageText.Text = _activeTab.Message;
         FetchStatusText.Visibility = string.IsNullOrWhiteSpace(_activeTab.Status) ? Visibility.Collapsed : Visibility.Visible;
         FetchStatusText.Text = _activeTab.Status ?? "";
         FetchStatusText.Foreground = _activeTab.StatusIsError
-            ? new SolidColorBrush(Color.FromRgb(190, 48, 48))
+            ? ThemeBrush("StatusErrorBrush")
             : _activeTab.Status == "Fetch success"
-                ? new SolidColorBrush(Color.FromRgb(34, 130, 78))
-                : new SolidColorBrush(Color.FromRgb(89, 103, 123));
+                ? ThemeBrush("StatusSuccessBrush")
+                : ThemeBrush("MutedTextBrush");
         UpdateNavigationControls();
     }
 
@@ -183,6 +314,7 @@ public partial class MainWindow : Window
         if (ReferenceEquals(tab, _activeTab)) AddressBox.Text = normalized;
         await LoadAddressContentAsync(tab, address);
         UpdateNavigationControls();
+        RenderTabStrip();
     }
 
     private static bool TryNormalizeAddress(string input, out Uri? address, out string error)
@@ -208,11 +340,15 @@ public partial class MainWindow : Window
             switch (parsed.Scheme.ToLowerInvariant())
             {
                 case "viewer":
-                    if (!parsed.Host.Equals("newtab", StringComparison.OrdinalIgnoreCase) ||
+                    var route = parsed.Host.ToLowerInvariant();
+                    if ((route != "newtab" && route != "about") ||
                         parsed.AbsolutePath.Length > 1 || !string.IsNullOrEmpty(parsed.Query) ||
                         !string.IsNullOrEmpty(parsed.Fragment))
-                    { error = "Unknown Viewer address."; return false; }
-                    address = new Uri("viewer://newtab");
+                    {
+                        error = "Unknown Viewer address.";
+                        return false;
+                    }
+                    address = new Uri($"viewer://{route}");
                     return true;
                 case "file":
                     if (!parsed.IsFile) { error = "That local file address is not valid."; return false; }
@@ -254,7 +390,7 @@ public partial class MainWindow : Window
 
         if (address.Scheme == "viewer")
         {
-            SetTabView(tab, null, "Placeholder");
+            SetTabView(tab, null, address.Host.Equals("about", StringComparison.OrdinalIgnoreCase) ? "" : "Placeholder");
             return;
         }
         if (address.IsFile)
@@ -309,7 +445,7 @@ public partial class MainWindow : Window
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return url;
         if (uri.IsFile) return Path.GetFileName(uri.LocalPath);
         if (uri.Scheme is "http" or "https") return uri.Host;
-        return "New tab";
+        return uri.Host.Equals("about", StringComparison.OrdinalIgnoreCase) ? "About Viewer" : "New tab";
     }
 
     private void ToggleBookmark()
@@ -352,13 +488,13 @@ public partial class MainWindow : Window
             await LoadAddressContentAsync(_activeTab, uri);
     }
 
-    private async void GoButton_Click(object sender, RoutedEventArgs e) => await NavigateAsync(AddressBox.Text);
     private async void AddressBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
         e.Handled = true;
         await NavigateAsync(AddressBox.Text);
     }
+
     private void NewTabButton_Click(object sender, RoutedEventArgs e) => AddTab();
     private async void BackButton_Click(object sender, RoutedEventArgs e) => await GoBackAsync();
     private async void ForwardButton_Click(object sender, RoutedEventArgs e) => await GoForwardAsync();
@@ -371,14 +507,115 @@ public partial class MainWindow : Window
         var update = new MenuItem { Header = "Check for updates..." };
         update.Click += async (_, _) => await CheckForUpdatesAsync(true);
         menu.Items.Add(update);
+
+        var darkMode = new MenuItem
+        {
+            Header = "Dark mode",
+            IsCheckable = true,
+            IsChecked = _isDarkMode
+        };
+        darkMode.Click += (_, _) => ToggleDarkMode(darkMode.IsChecked);
+        menu.Items.Add(darkMode);
+
+        menu.Items.Add(new Separator());
+
         var about = new MenuItem { Header = "About Viewer" };
-        about.Click += (_, _) => MessageBox.Show(this,
-            $"Viewer {UpdateService.CurrentVersion.ToString(3)}\nA native Windows file and web-resource viewer.\n\nNo browser engine is embedded.",
-            "About Viewer", MessageBoxButton.OK, MessageBoxImage.Information);
+        about.Click += async (_, _) =>
+        {
+            AddTab();
+            await NavigateAsync("viewer://about");
+        };
         menu.Items.Add(about);
+
         MoreButton.ContextMenu = menu;
         menu.PlacementTarget = MoreButton;
         menu.IsOpen = true;
+    }
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        UpdateWindowStateButton();
+    }
+
+    private void CloseWindowButton_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Window_StateChanged(object? sender, EventArgs e) => UpdateWindowStateButton();
+
+    private void UpdateWindowStateButton()
+    {
+        if (MaximizeButton is null) return;
+        MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+        MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "Restore" : "Maximize";
+    }
+
+    private void TabBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed)
+            return;
+
+        var source = e.OriginalSource as DependencyObject;
+        if (FindVisualAncestor<Button>(source) is not null ||
+            FindVisualAncestor<ScrollBar>(source) is not null)
+            return;
+
+        if (e.ClickCount == 2)
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            UpdateWindowStateButton();
+            e.Handled = true;
+            return;
+        }
+
+        try
+        {
+            DragMove();
+            e.Handled = true;
+        }
+        catch (InvalidOperationException) { }
+    }
+
+    private static T? FindVisualAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match) return match;
+            if (current is Visual || current is Visual3D)
+                current = VisualTreeHelper.GetParent(current);
+            else
+                current = LogicalTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+
+    private void Window_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            e.Effects = DragDropEffects.Copy;
+        else
+            e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void Window_PreviewDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop) ||
+            e.Data.GetData(DataFormats.FileDrop) is not string[] droppedPaths)
+            return;
+
+        var paths = droppedPaths
+            .Where(path => File.Exists(path) || Directory.Exists(path))
+            .ToArray();
+        if (paths.Length == 0) return;
+
+        for (var index = 0; index < paths.Length; index++)
+        {
+            if (index > 0) AddTab();
+            await NavigateAsync(paths[index]);
+        }
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
