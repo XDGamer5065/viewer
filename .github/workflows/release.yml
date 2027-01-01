@@ -1,15 +1,20 @@
-name: Build portable Windows release
+name: Build and publish portable release
 
 on:
-  release:
-    types: [published, edited]
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: viewer-release
+  cancel-in-progress: false
+
 jobs:
-  build:
+  build-and-release:
     runs-on: windows-latest
     steps:
       - name: Check out source
@@ -20,14 +25,16 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Set application version
+      - name: Read application version
         shell: pwsh
         run: |
-          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          [xml]$project = Get-Content src/Viewer/Viewer.csproj
+          $version = $project.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           if ($version -notmatch '^[0-9]+[.][0-9]+[.][0-9]+([.][0-9]+)?$') {
-            throw "Release tag must contain a numeric version such as 0.1.0 or v0.1.0."
+            throw "Viewer.csproj must contain a numeric Version such as 0.1.0."
           }
           "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "RELEASE_TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Restore
         run: dotnet restore Viewer.sln
@@ -49,11 +56,17 @@ jobs:
           $hash = (Get-FileHash Viewer-win-x64-portable.zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Viewer-win-x64-portable.zip" | Set-Content Viewer-win-x64-portable.zip.sha256 -NoNewline
 
-      - name: Upload portable package to GitHub Release
-        if: github.event_name == 'release'
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" Viewer-win-x64-portable.zip Viewer-win-x64-portable.zip.sha256 --clobber
+        shell: pwsh
+        run: |
+          gh release view "$env:RELEASE_TAG" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "$env:RELEASE_TAG" Viewer-win-x64-portable.zip Viewer-win-x64-portable.zip.sha256 --clobber
+          } else {
+            gh release create "$env:RELEASE_TAG" Viewer-win-x64-portable.zip Viewer-win-x64-portable.zip.sha256 --title "Viewer $env:APP_VERSION" --notes "Portable Windows x64 release of Viewer." --target "$env:GITHUB_SHA"
+          }
 
       - name: Upload portable package as Actions artifact
         uses: actions/upload-artifact@v4
