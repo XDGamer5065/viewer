@@ -15,6 +15,9 @@ public sealed class UpdateService
     private const string HashName = ArchiveName + ".sha256";
     private const long MaximumArchiveBytes = 500L * 1024 * 1024;
 
+    public static Version CurrentVersion { get; } =
+        typeof(UpdateService).Assembly.GetName().Version ?? new Version(0, 1, 0, 0);
+
     private static readonly HttpClient Client = CreateClient();
 
     private static HttpClient CreateClient()
@@ -35,7 +38,7 @@ public sealed class UpdateService
             return null;
 
         var versionText = release.TagName.TrimStart('v', 'V');
-        if (!Version.TryParse(versionText, out var version) || version <= new Version(0, 1, 0))
+        if (!Version.TryParse(versionText, out var version) || version <= CurrentVersion)
             return null;
 
         var archive = release.Assets.FirstOrDefault(a => a.Name == ArchiveName);
