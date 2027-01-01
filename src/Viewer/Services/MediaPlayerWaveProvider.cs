@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using FFmpeg.MediaPlayer;
 using NAudio.Wave;
 
@@ -31,7 +32,24 @@ internal sealed class MediaPlayerWaveProvider : IWaveProvider
         bytesRead = Math.Clamp(bytesRead, 0, buffer.Length);
 
         if (bytesRead > 0)
+        {
+            // FFmpeg's audio filter emits packed 32-bit float stereo. Apply the
+            // app's volume in software so opening a file never needs to query a
+            // Windows audio-session COM object before WASAPI playback starts.
+            if (WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat &&
+                WaveFormat.BitsPerSample == sizeof(float) * 8)
+            {
+                float volume = (float)_session.Volume;
+                if (volume < 1.0f)
+                {
+                    Span<float> samples = MemoryMarshal.Cast<byte, float>(buffer[..bytesRead]);
+                    for (int i = 0; i < samples.Length; i++)
+                        samples[i] *= volume;
+                }
+            }
+
             _session.CaptureVisualizerSamples(buffer[..bytesRead], WaveFormat);
+        }
 
         return bytesRead;
     }

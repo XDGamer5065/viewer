@@ -44,14 +44,12 @@ public sealed class MediaPlaybackSession : IDisposable
     public TimeSpan Position => _engine?.Clock.Position ?? TimeSpan.Zero;
     public TimeSpan Duration => _engine?.Duration ?? TimeSpan.Zero;
 
+    private float _volume = 1.0f;
+
     public double Volume
     {
-        get => _audioOutput?.Volume ?? 1.0;
-        set
-        {
-            if (_audioOutput is not null)
-                _audioOutput.Volume = (float)Math.Clamp(value, 0.0, 1.0);
-        }
+        get => Volatile.Read(ref _volume);
+        set => Volatile.Write(ref _volume, (float)Math.Clamp(value, 0.0, 1.0));
     }
 
     public event EventHandler? StateChanged;
