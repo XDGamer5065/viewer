@@ -116,7 +116,9 @@ public partial class MainWindow : Window
                 ["ActiveTabBorderBrush"] = "#424B59",
                 ["InactiveTabBorderBrush"] = "#22262E",
                 ["StatusSuccessBrush"] = "#65D69A",
-                ["StatusErrorBrush"] = "#FF7777"
+                ["StatusErrorBrush"] = "#FF7777",
+                ["AccentBrush"] = "#78A9F5",
+                ["MenuSeparatorBrush"] = "#3B4553"
             }
             : new Dictionary<string, string>
             {
@@ -141,7 +143,9 @@ public partial class MainWindow : Window
                 ["ActiveTabBorderBrush"] = "#CDD6E2",
                 ["InactiveTabBorderBrush"] = "#E1E7F0",
                 ["StatusSuccessBrush"] = "#22824E",
-                ["StatusErrorBrush"] = "#BE3030"
+                ["StatusErrorBrush"] = "#BE3030",
+                ["AccentBrush"] = "#2869C7",
+                ["MenuSeparatorBrush"] = "#E1E5EC"
             };
 
         foreach (var item in colors)
@@ -150,6 +154,7 @@ public partial class MainWindow : Window
         RenderTabStrip();
         RenderBookmarks();
         RenderActiveTab();
+        UpdateMenuState();
     }
 
     private Brush ThemeBrush(string key) => (Brush)Resources[key];
@@ -202,11 +207,14 @@ public partial class MainWindow : Window
             var panel = new DockPanel { LastChildFill = true };
             var close = new Button
             {
-                Content = "×", FontSize = 15, Padding = new Thickness(7, 2, 7, 2),
+                Content = CreateVectorIcon("M 3,3 L 13,13 M 13,3 L 3,13", 13, 13, 1.35),
+                Padding = new Thickness(7, 2, 7, 2),
                 Margin = new Thickness(1), BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent, BorderBrush = Brushes.Transparent,
                 Foreground = ThemeBrush("TextBrush"), ToolTip = "Close tab"
             };
+            if (close.Content is System.Windows.Shapes.Path closeIcon)
+                closeIcon.Stroke = ThemeBrush("TextBrush");
             close.Click += (_, _) => CloseTab(tab);
             DockPanel.SetDock(close, Dock.Right);
             panel.Children.Add(close);
@@ -249,7 +257,7 @@ public partial class MainWindow : Window
         if (_activeTab is null) return;
 
         AddressBox.Text = _activeTab.Address;
-        var isAboutPage = string.Equals(_activeTab.Address, "viewer://about", StringComparison.OrdinalIgnoreCase);
+        var isAboutPage = IsAboutAddress(_activeTab.Address);
         PageContentPanel.Visibility = isAboutPage ? Visibility.Collapsed : Visibility.Visible;
         AboutPanel.Visibility = isAboutPage ? Visibility.Visible : Visibility.Collapsed;
         AboutVersionText.Text = $"Version {UpdateService.CurrentVersion.ToString(3)}";
@@ -270,7 +278,9 @@ public partial class MainWindow : Window
         if (_activeTab is null) return;
         BackButton.IsEnabled = _activeTab.HistoryIndex > 0;
         ForwardButton.IsEnabled = _activeTab.HistoryIndex >= 0 && _activeTab.HistoryIndex < _activeTab.History.Count - 1;
-        BookmarkButton.Content = IsBookmarked(_activeTab.Address) ? "★" : "☆";
+        var isBookmarked = IsBookmarked(_activeTab.Address);
+        BookmarkIconPath.Fill = isBookmarked ? ThemeBrush("AccentBrush") : Brushes.Transparent;
+        BookmarkIconPath.Stroke = ThemeBrush("TextBrush");
     }
 
     private bool IsBookmarked(string url) => _bookmarks.Any(b =>
@@ -314,6 +324,8 @@ public partial class MainWindow : Window
 
         if (ReferenceEquals(tab, _activeTab)) AddressBox.Text = normalized;
         await LoadAddressContentAsync(tab, address);
+        if (ReferenceEquals(tab, _activeTab))
+            RenderActiveTab();
         UpdateNavigationControls();
         RenderTabStrip();
     }
@@ -391,7 +403,7 @@ public partial class MainWindow : Window
 
         if (address.Scheme == "viewer")
         {
-            SetTabView(tab, null, address.Host.Equals("about", StringComparison.OrdinalIgnoreCase) ? "" : "Placeholder");
+            SetTabView(tab, null, IsAboutAddress(address.AbsoluteUri) ? string.Empty : "Placeholder");
             return;
         }
         if (address.IsFile)
@@ -439,6 +451,39 @@ public partial class MainWindow : Window
             button.Click += async (_, _) => await NavigateAsync(bookmark.Url);
             BookmarkStrip.Children.Add(button);
         }
+
+        BookmarkBarBorder.Visibility = _bookmarks.Count > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private static System.Windows.Shapes.Path CreateVectorIcon(
+        string geometry,
+        double width,
+        double height,
+        double strokeThickness)
+    {
+        return new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(geometry),
+            Width = width,
+            Height = height,
+            Stretch = Stretch.Uniform,
+            Stroke = Brushes.Gray,
+            StrokeThickness = strokeThickness,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            Fill = Brushes.Transparent,
+            IsHitTestVisible = false
+        };
+    }
+
+    private static bool IsAboutAddress(string address)
+    {
+        return Uri.TryCreate(address, UriKind.Absolute, out var uri) &&
+               uri.Scheme.Equals("viewer", StringComparison.OrdinalIgnoreCase) &&
+               uri.Host.Equals("about", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string CreateBookmarkTitle(string url)
@@ -504,33 +549,33 @@ public partial class MainWindow : Window
 
     private void MoreButton_Click(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu();
-        var update = new MenuItem { Header = "Check for updates..." };
-        update.Click += async (_, _) => await CheckForUpdatesAsync(true);
-        menu.Items.Add(update);
+        UpdateMenuState();
+        MoreMenuPopup.IsOpen = !MoreMenuPopup.IsOpen;
+    }
 
-        var darkMode = new MenuItem
-        {
-            Header = "Dark mode",
-            IsCheckable = true,
-            IsChecked = _isDarkMode
-        };
-        darkMode.Click += (_, _) => ToggleDarkMode(darkMode.IsChecked);
-        menu.Items.Add(darkMode);
+    private void UpdateMenuState()
+    {
+        if (DarkModeCheckIcon is not null)
+            DarkModeCheckIcon.Visibility = _isDarkMode ? Visibility.Visible : Visibility.Collapsed;
+    }
 
-        menu.Items.Add(new Separator());
+    private async void UpdateMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        MoreMenuPopup.IsOpen = false;
+        await CheckForUpdatesAsync(true);
+    }
 
-        var about = new MenuItem { Header = "About Viewer" };
-        about.Click += async (_, _) =>
-        {
-            AddTab();
-            await NavigateAsync("viewer://about");
-        };
-        menu.Items.Add(about);
+    private void DarkModeMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        ToggleDarkMode(!_isDarkMode);
+        UpdateMenuState();
+    }
 
-        MoreButton.ContextMenu = menu;
-        menu.PlacementTarget = MoreButton;
-        menu.IsOpen = true;
+    private async void AboutMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        MoreMenuPopup.IsOpen = false;
+        AddTab();
+        await NavigateAsync("viewer://about");
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -548,7 +593,10 @@ public partial class MainWindow : Window
     private void UpdateWindowStateButton()
     {
         if (MaximizeButton is null) return;
-        MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+        MaximizeIconPath.Data = Geometry.Parse(
+            WindowState == WindowState.Maximized
+                ? "M 6,2 L 14,2 L 14,10 M 2,6 L 10,6 L 10,14 L 2,14 Z"
+                : "M 2,2 L 14,2 L 14,14 L 2,14 Z");
         MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "Restore" : "Maximize";
     }
 
