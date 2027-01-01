@@ -48,6 +48,27 @@ jobs:
       - name: Publish portable updater
         run: dotnet publish src/Viewer.Updater/Viewer.Updater.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/updater
 
+      - name: Verify FFmpeg native libraries
+        shell: pwsh
+        run: |
+          if (!(Test-Path artifacts/portable/FFMPEG-NOTICE.txt)) {
+            throw "FFmpeg licence notice was not published."
+          }
+          $ffmpegDirectory = "artifacts/portable/ffmpeg/win-x64"
+          if (!(Test-Path $ffmpegDirectory)) {
+            throw "FFmpeg native library directory was not published."
+          }
+          Write-Host "FFmpeg native library output tree:"
+          Get-ChildItem "artifacts/portable/ffmpeg" -Recurse -Force |
+            Select-Object FullName,Length |
+            Format-Table -AutoSize
+          $ffmpegDll = Get-ChildItem "artifacts/portable/ffmpeg" -Recurse -File -Filter "*.dll" |
+            Select-Object -First 1
+          if (!$ffmpegDll) {
+            throw "FFmpeg native DLLs were not copied anywhere under the FFmpeg output directory."
+          }
+          Write-Host "Found FFmpeg DLL: $($ffmpegDll.FullName)"
+
       - name: Assemble portable package
         shell: pwsh
         run: |
